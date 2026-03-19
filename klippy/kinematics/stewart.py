@@ -62,12 +62,16 @@ class StewartKinematics:
     def calc_position(self, stepper_positions):
         # Use first three legs for trilateration
         spos = [stepper_positions[s.get_name()] for s in self.steppers[:3]]
-        return mathutil.trilateration(self.effective_anchors[:3],
-                                      [sp*sp for sp in spos])
-    def set_position(self, newpos, homing_axes):
+        pos = mathutil.trilateration(self.effective_anchors[:3],
+                                     [sp*sp for sp in spos])
+        # Trilateration returns the solution below the anchor plane;
+        # Stewart platform is above the base, so negate Z
+        pos[2] = -pos[2]
+        return pos
+    def set_position(self, newpos, homing_axes=""):
         for s in self.steppers:
             s.set_position(newpos)
-        if homing_axes == "xyz":
+        if "x" in homing_axes and "y" in homing_axes and "z" in homing_axes:
             self.need_home = False
     def clear_homing_state(self, clear_axes):
         if clear_axes:
@@ -76,6 +80,7 @@ class StewartKinematics:
         # All axes are homed simultaneously
         homing_state.set_axes([0, 1, 2])
         homing_state.set_homed_position(self.home_position)
+        self.need_home = False
     def _check_leg_lengths(self, pos):
         for eff in self.effective_anchors:
             ll = self._leg_length(pos, eff)
